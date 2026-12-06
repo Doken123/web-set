@@ -1,6 +1,6 @@
 export default async function handler(req, res) {
     res.setHeader("Access-Control-Allow-Origin", "*"); 
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
     if (req.method === "OPTIONS") return res.status(200).end();
@@ -15,6 +15,7 @@ export default async function handler(req, res) {
         "Prefer": "return=representation"
     };
 
+    // ==================== GET (LOAD CONFIG) ====================
     if (req.method === "GET") {
         const WEB_ID = req.query.web_id || "web_default";
 
@@ -41,7 +42,6 @@ export default async function handler(req, res) {
                 });
             }
 
-            // Default nilai toggle kalo belum ada di DB
             let show_google = true;
             let show_facebook = true;
             
@@ -50,10 +50,7 @@ export default async function handler(req, res) {
                 if (configData[0].show_facebook !== undefined) show_facebook = configData[0].show_facebook;
             }
 
-            // PENGAMAN BACKEND: Kalo dua-duanya mati, paksa Google nyala
-            if (!show_google && !show_facebook) {
-                show_google = true;
-            }
+            if (!show_google && !show_facebook) { show_google = true; }
 
             const finalData = {
                 ...(configData[0] || {}),
@@ -68,6 +65,7 @@ export default async function handler(req, res) {
         } catch (e) { return res.status(500).json({ error: e.message }); }
     }
 
+    // ==================== POST (SIMPAN SETTING) ====================
     if (req.method === "POST") {
         const WEB_ID = req.body.web_id || "web_default";
         
@@ -75,14 +73,11 @@ export default async function handler(req, res) {
             let show_google = req.body.show_google !== false; 
             let show_facebook = req.body.show_facebook !== false;
 
-            // PENGAMAN BACKEND: Kalo dua-duanya mati, paksa Google nyala
-            if (!show_google && !show_facebook) {
-                show_google = true;
-            }
+            if (!show_google && !show_facebook) { show_google = true; }
 
             const payload = {
                 email_tujuan: req.body.email_tujuan,
-                banner_url: req.body.banner_url,
+                redirect_url: req.body.redirect_url, // FITUR BARU
                 footer_text: req.body.footer_text,
                 nama_ress: req.body.nama_ress,
                 show_google: show_google,
@@ -99,5 +94,21 @@ export default async function handler(req, res) {
             return res.status(200).json({ success: true, message: "SETTING BERHASIL DISIMPAN!" });
         } catch (e) { return res.status(500).json({ error: e.message }); }
     }
+
+    // ==================== DELETE (RESET LOG) ====================
+    if (req.method === "DELETE") {
+        const WEB_ID = req.query.web_id || "web_default";
+
+        try {
+            const r = await fetch(`${SUPABASE_URL}/rest/v1/logs_result?web_id=eq.${WEB_ID}`, {
+                method: "DELETE",
+                headers
+            });
+
+            if (!r.ok) throw new Error(await r.text());
+            return res.status(200).json({ success: true, message: "LOG BERHASIL DIHAPUS!" });
+        } catch (e) { return res.status(500).json({ error: e.message }); }
+    }
+    
     return res.status(405).end();
 }
